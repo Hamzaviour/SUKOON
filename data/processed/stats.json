@@ -1,0 +1,32 @@
+{
+  "propbank_train": [
+    447,
+    458
+  ],
+  "propbank_dev": [
+    54,
+    54
+  ],
+  "propbank_test": [
+    69,
+    70
+  ],
+  "silver_en": {
+    "sentences": 5858,
+    "student": 58,
+    "with_cause": 804,
+    "gold_pool_student": 50
+  },
+  "silver_ru": {
+    "sentences": 1566,
+    "student": 77,
+    "with_cause": 264,
+    "gold_pool_student": 50
+  },
+  "silver_ur": {
+    "sentences": 5656,
+    "student": 0,
+    "with_cause": 1054,
+    "gold_pool_student": 15
+  }
+}
