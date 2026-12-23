@@ -1,0 +1,7 @@
+torch
+transformers
+pandas
+pyarrow
+scikit-learn
+openpyxl
+pytest
