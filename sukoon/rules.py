@@ -42,6 +42,18 @@ EN_CAUSE = {"about", "of", "because", "from", "by", "over", "with", "at", "that"
 STOP = set(".,!?;:…۔،؟\"()-") | {"and", "but", "so", "aur", "lekin", "magar", "اور", "لیکن", "مگر"}
 POST = {"ru": {"se", "sy", "ka", "ki", "ke", "ko", "par", "pe"}, "ur": {"سے", "کا", "کی", "کے", "کو", "پر"}}
 REASON = {"ru": [("wajah", "se"), ("wajah", "sy"), ("waja", "se"), ("waja", "sy")], "ur": [("وجہ", "سے")]}
+# Fixed phrases where an emotion word carries no emotion ("welcome", "lucky", "school of thought", "blood pressure").
+# {language: {word: (following words, preceding words)}}, taken from frequent phrases in the training pool.
+IDIOM = {"en": {"pressure": ("", "blood high low"), "sick": ("leave", "")},
+         "ru": {"pressure": ("", "blood"), "ghusa": ("hua", "andar mein"), "roti": ("khao kha khana khani", "ki do ek")},
+         "ur": {"خوش": ("آمدید آمدیدی فہمی قسمت نصیب گوار اخلاق شکل ادا طبع گمان حال خبری بو نما نویس الحان", ""),
+                "فکر": ("و", "و غور مکتبہ مکتب طبقہ"), "غم": ("گسار خوار", ""), "گھن": ("گرج", "ساتھ")}}
+IDIOM = {l: {w: (set(n.split()), set(p.split())) for w, (n, p) in d.items()} for l, d in IDIOM.items()}
+
+
+def _idiom(low, i, lang):
+    after, before = IDIOM[lang].get(low[i], ((), ()))
+    return (i + 1 < len(low) and low[i + 1] in after) or (i > 0 and low[i - 1] in before)
 
 
 def _clause(low, i):
@@ -62,7 +74,7 @@ def label(rec):
     frames, last = [], -1
     for i, w in enumerate(low):
         sense = LEX[lang].get(w)
-        if not sense or i <= last:
+        if not sense or i <= last or _idiom(low, i, lang):
             continue
         cs, ce = _clause(low, i)
         last = ce - 1                       # one frame per clause

@@ -14,13 +14,15 @@ CORE = {"EXPERIENCER", "CAUSE"}
 STRESSOR_TYPES = {
     "academic": "exam exams paper papers assignment assignments quiz viva result results gpa cgpa semester class classes "
                 "thesis fyp degree professor teacher sir parhai padhai imtihan imtehan homework grade grades finals study "
-                "studying university college school امتحان پرچہ نتیجہ سمسٹر پڑھائی استاد یونیورسٹی کالج سکول اسکول ڈگری",
-    "financial": "fee fees money loan rent paisa paise paisay kharcha tuition scholarship kiraya فیس پیسے پیسہ خرچہ قرض کرایہ",
-    "family": "parents family mother father mom dad ammi abbu ghar walidain shaadi rishta والدین امی ابو گھر خاندان شادی",
+                "presentation project projects deadline deadlines marks lecture lectures course courses midterm mids attendance tuitions padhna parhna "
+                "studying university college school امتحان پرچہ نتیجہ سمسٹر پڑھائی استاد یونیورسٹی کالج سکول اسکول ڈگری "
+                "امتحانات امتحانوں پرچے پرچوں پیپر پیپرز نتیجے نتائج نمبر نمبرز سمیسٹر تعلیم کلاس پریزنٹیشن اسائنمنٹ حاضری",
+    "financial": "fee fees money loan rent paisa paise paisay kharcha tuition scholarship kiraya mehngai mehngaai udhaar qarz karza afford فیس پیسے پیسہ خرچہ قرض کرایہ فیسیں فیسوں پیسوں اخراجات مہنگائی",
+    "family": "parents family mother father mom dad ammi abbu ghar walidain shaadi rishta baap maa behen bhai abba amma wife husband biwi shohar bacha bache والدین امی ابو گھر خاندان شادی",
     "hostel": "hostel dorm roommate mess ہاسٹل",
-    "career": "job jobs naukri interview career rejection internship berozgari نوکری ملازمت انٹرویو بیروزگاری",
-    "relationship": "friend friends boyfriend girlfriend breakup dost dosti relationship دوست رشتہ",
-    "health": "health sleep sick illness neend bimar bimari neend نیند بیمار بیماری صحت",
+    "career": "job jobs naukri interview career rejection internship berozgari berozgar mulazmat future mustaqbil unemployment نوکری ملازمت انٹرویو بیروزگاری مستقبل کیریئر",
+    "relationship": "friend friends boyfriend girlfriend breakup dost dosti relationship doston dostoon girlfriends akelapan lonely دوست رشتہ",
+    "health": "health sleep sick illness neend bimar bimari hospital doctor anxiety headache نیند بیمار بیماری صحت",
 }
 STRESSOR_TYPES = {k: set(v.split()) for k, v in STRESSOR_TYPES.items()}
 
@@ -28,7 +30,8 @@ STRESSOR_TYPES = {k: set(v.split()) for k, v in STRESSOR_TYPES.items()}
 def stressor_type(tokens):
     words = [t.lower() for t in tokens]
     scores = {k: sum(w in v for w in words) for k, v in STRESSOR_TYPES.items()}
-    best = max(scores, key=scores.get)
+    # On a tie money wins: "semester fee" and "hostel ka kiraya" are about paying.
+    best = max(scores, key=lambda k: (scores[k], k == "financial"))
     return best if scores[best] else "other"
 
 
