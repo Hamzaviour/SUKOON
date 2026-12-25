@@ -1,12 +1,14 @@
-"""Train the SRL model: optional warm-up on silver data, then fine-tuning on human PropBank labels.
+"""Train the SRL model: optional warm-up on silver data, then fine-tuning on checked labels.
 
 python -m sukoon.train --model xlm-roberta-base --out models/xlmr
-The best epoch is chosen on PropBank dev; PropBank test and the human gold set (if present) are scored once at the end.
+Fine-tuning uses PropBank train, the extra Roman Urdu/Urdu sentences and a fresh sample of neutral sentences each epoch.
+The best epoch is chosen on PropBank dev plus extra dev. PropBank test and the gold test set are scored once at the end.
 """
 import argparse
 import json
 import random
 import time
+from pathlib import Path
 
 import torch
 
@@ -50,16 +52,37 @@ def run_epoch(model, tok, recs, opt, sched, device, bs, rng, scaler):
     return total / len(batches)
 
 
+def dev_score(gold, pred):
+    """Mean over languages of (predicate-with-sense F1 + strict argument F1) / 2, so each language counts equally."""
+    res = evaluate(gold, pred, bootstrap=0)
+    langs = sorted({r["lang"] for r in gold})
+    return sum(res[l]["predicate_with_sense"]["f1"] + res[l]["args_strict"]["f1"] for l in langs) / (2 * len(langs))
+
+
+def false_alarms(gold, pred):
+    """Share of neutral gold sentences where the system still reports an emotion, per language."""
+    out = {}
+    for lang in ["all"] + sorted({r["lang"] for r in gold}):
+        rows = [bool(p["frames"]) for g, p in zip(gold, pred) if not g["frames"] and lang in ("all", g["lang"])]
+        if rows:
+            out[lang] = {"sentences": len(rows), "false_alarms": sum(rows), "rate": sum(rows) / len(rows)}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="xlm-roberta-base")
     ap.add_argument("--out", default="models/xlmr")
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--silver-epochs", type=int, default=1)
-    ap.add_argument("--silver-per-lang", type=int, default=1500)
+    ap.add_argument("--silver-per-lang", type=int, default=1500, help="labelled silver sentences per language")
+    ap.add_argument("--neutral", type=int, default=250, help="neutral sentences added to every fine-tuning epoch")
+    ap.add_argument("--no-extra", action="store_true", help="leave out the extra Roman Urdu/Urdu training sentences")
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0, help="use only this many sentences per file (quick check of the code)")
+    ap.add_argument("--no-weights", action="store_true", help="keep only scores and predictions")
     a = ap.parse_args()
     random.seed(a.seed), torch.manual_seed(a.seed)
     rng = random.Random(a.seed)
@@ -68,17 +91,22 @@ def main():
         torch.set_num_threads(4)
 
     train, dev, test = (read_jsonl(OUT / f"propbank_{s}.jsonl") for s in ("train", "dev", "test"))
-    silver = read_jsonl(OUT / "silver_train.jsonl")
-    # Prefer silver sentences where the rules found a cause; those carry the most role information.
-    rng.shuffle(silver)
-    silver.sort(key=lambda r: not any(x[0] == "CAUSE" for f in r["frames"] for x in f["args"]))
-    silver = [r for l in ("en", "ru", "ur") for r in [s for s in silver if s["lang"] == l][:a.silver_per_lang]]
+    dev += read_jsonl(OUT / "extra_dev.jsonl")
+    extra = [] if a.no_extra else read_jsonl(OUT / "extra_train.jsonl")
+    rows = read_jsonl(OUT / "silver_train.jsonl")
+    neutral = [r for r in rows if not r["frames"]]
+    silver = [r for l in ("en", "ru", "ur") for r in [s for s in rows if s["frames"] and s["lang"] == l][:a.silver_per_lang]]
+    if a.neutral:
+        silver += neutral
+    if a.limit:
+        train, extra, neutral, silver = (x[:a.limit] for x in (train, extra, neutral, silver))
 
     tok = load_tokenizer(a.model)
     model = SRLModel(a.model)
     model.enc.resize_token_embeddings(len(tok))
     model.to(device)
-    phases = [("silver", silver)] * a.silver_epochs + [("propbank", train)] * a.epochs
+    phases = [("silver", silver)] * a.silver_epochs
+    phases += [("checked", train + 2 * extra + rng.sample(neutral, min(a.neutral, len(neutral)))) for _ in range(a.epochs)]
     steps = sum(sum(1 for r in recs for _ in examples(r)) // a.bs + 2 for _, recs in phases)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     warm = max(1, steps // 10)
@@ -88,12 +116,12 @@ def main():
     for i, (name, recs) in enumerate(phases):
         t = time.time()
         loss = run_epoch(model, tok, recs, opt, sched, device, a.bs, rng, scaler)
-        f1 = evaluate(dev, predict(model, tok, dev, device), bootstrap=0)["all"]["args_strict"]["f1"]
-        log.append({"epoch": i, "phase": name, "loss": loss, "dev_strict_f1": f1, "seconds": round(time.time() - t)})
+        f1 = dev_score(dev, predict(model, tok, dev, device))
+        log.append({"epoch": i, "phase": name, "loss": loss, "dev_score": f1, "seconds": round(time.time() - t)})
         print(log[-1], flush=True)
         if f1 > best:
             best = f1
-            save(model, tok, a.out, {"args": vars(a), "best_epoch": i, "dev_strict_f1": f1})
+            save(model, tok, a.out, {"args": vars(a), "best_epoch": i, "dev_score": f1})
 
     model, tok = load(a.out, device)
     results = {}
@@ -102,12 +130,17 @@ def main():
         sets["gold"] = read_jsonl(GOLD / "gold_test.jsonl")
     for name, gold in sets.items():
         for system, pred in (("rules", [label(r) for r in gold]), ("model", predict(model, tok, gold, device))):
-            results[f"{name}/{system}"] = evaluate(gold, pred)
-            print(f"\n== {name} / {system}\n{table(results[f'{name}/{system}'])}")
+            res = evaluate(gold, pred)
+            print(f"\n== {name} / {system}\n{table(res)}")
+            alarms = false_alarms(gold, pred)
+            print("false alarms on neutral sentences", alarms)
+            results[f"{name}/{system}"] = {**res, "false_alarms": alarms}
             if system == "model":
                 write_jsonl(f"{a.out}/pred_{name}.jsonl", pred)
     with open(f"{a.out}/results.json", "w") as f:
-        json.dump({"log": log, "results": results}, f, indent=2)
+        json.dump({"args": vars(a), "dev_score": best, "log": log, "results": results}, f, indent=2)
+    if a.no_weights:
+        (Path(a.out) / "model.pt").unlink()
 
 
 if __name__ == "__main__":

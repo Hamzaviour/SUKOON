@@ -126,11 +126,13 @@ def save(model, tok, path, meta):
     path.mkdir(parents=True, exist_ok=True)
     tok.save_pretrained(path)
     model.enc.config.save_pretrained(path)
-    torch.save(model.state_dict(), path / "model.pt")
+    # Half precision halves the file; load() copies the values back into 32-bit weights.
+    torch.save({k: v.half() if v.is_floating_point() else v for k, v in model.state_dict().items()}, path / "model.pt")
     (path / "meta.json").write_text(json.dumps(meta, indent=2))
 
 
 def load(path, device="cpu"):
+    # mmap reads the weights from disk as they are copied, so memory never holds two full copies.
     model = SRLModel(None, AutoConfig.from_pretrained(path))
-    model.load_state_dict(torch.load(Path(path) / "model.pt", map_location=device, weights_only=True))
+    model.load_state_dict(torch.load(Path(path) / "model.pt", map_location="cpu", weights_only=True, mmap=True))
     return model.to(device).eval(), AutoTokenizer.from_pretrained(path)
