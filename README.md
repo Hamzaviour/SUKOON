@@ -69,16 +69,33 @@ PriMeSRL rule (Jindal et al., Findings of EACL 2023): an argument counts only if
 It is our span-based version of that rule, not the authors' script.
 False alarms are the share of sentences without an emotion in which a system still finds one.
 
-## Results so far
+## Results
 
-Strict F1 of the first models, trained before the data was cleaned and extended. The improved recipe has not been trained
-yet, so these numbers will be replaced.
+Strict F1, trained on Google Colab (T4 GPU) on 25 December 2026. Rows with ± are the mean and standard deviation of three
+seeds.
 
 | System | PropBank test (69, English) | Gold, all (150) | English | Roman Urdu | Urdu | False alarms (of 76) |
 |---|---|---|---|---|---|---|
 | Rules | 0.466 | 0.254 | 0.167 | 0.105 | 0.343 | 6 |
-| XLM-R | 0.786 | 0.329 | 0.500 | 0.149 | 0.331 | 24 |
-| XLM-R without silver data | 0.830 | 0.194 | 0.379 | 0.105 | 0.133 | 5 |
+| First XLM-R, before the data was cleaned | 0.786 | 0.329 | 0.500 | 0.149 | 0.331 | 24 |
+| XLM-R | 0.816 ± 0.027 | 0.454 ± 0.021 | 0.582 ± 0.026 | 0.227 ± 0.009 | 0.506 ± 0.046 | 5.0 |
+| Twitter XLM-R | 0.796 ± 0.020 | 0.464 ± 0.005 | 0.640 ± 0.030 | 0.259 ± 0.016 | 0.477 ± 0.027 | 8.0 |
+| **Model in the app** (XLM-R, seed 1) | 0.848 | 0.476 | 0.596 | 0.219 | 0.551 | 5 |
+
+The model in the app has the best development score of the six main runs (0.842). Its 95% interval on the gold test is
+0.39 to 0.57. It finds the emotion word and its meaning with an F1 of 0.788, and gets 31% of the frames completely right.
+
+What each data source adds, measured by leaving it out (XLM-R, three seeds):
+
+| Training data | PropBank test | Gold, all | English | Roman Urdu | Urdu | False alarms (of 76) |
+|---|---|---|---|---|---|---|
+| Everything | 0.816 ± 0.027 | 0.454 ± 0.021 | 0.582 ± 0.026 | 0.227 ± 0.009 | 0.506 ± 0.046 | 5.0 |
+| Without the extra labelled sentences | 0.743 ± 0.066 | 0.366 ± 0.031 | 0.529 ± 0.021 | 0.167 ± 0.062 | 0.360 ± 0.058 | 2.7 |
+| Without neutral sentences | 0.826 ± 0.013 | 0.456 ± 0.014 | 0.584 ± 0.037 | 0.239 ± 0.060 | 0.500 ± 0.004 | 8.0 |
+| Without silver data | 0.854 ± 0.005 | 0.473 ± 0.033 | 0.549 ± 0.029 | 0.289 ± 0.066 | 0.535 ± 0.047 | 3.7 |
+
+The 192 extra labelled sentences help most. The silver data shows no benefit. Neutral sentences lower the false alarms
+without changing the F1.
 
 ## Commands
 
@@ -100,7 +117,9 @@ run is chosen by its development score, never by its test score.
 - The gold test and the extra training sentences come from the same labelling pass, which can favour models trained on them.
 - One rule change (skipping fixed phrases such as "khush amdeed") was partly prompted by errors seen on the gold test, so the
   rule baseline's false alarms are slightly flattering there.
-- The first XLM-R model had 11 near-copies of test sentences in its silver data. The new training files do not.
+- The first XLM-R model had 11 near-copies of test sentences in its silver data. The later models do not.
+- Roman Urdu is still weak: the model in the app finds the cause there with a strict F1 of only 0.13.
+- The gold test has only three TIME and three PLACE phrases, and the model in the app finds none of them.
 - Urdu gold sentences are chosen with the emotion word list the rule baseline also uses, so that baseline's Urdu
   predicate score will be flattering. Only 15 of the 50 are about student life.
 - Sentences mentioning self-harm or assault are filtered out of the data, so the model is not a crisis detector.
