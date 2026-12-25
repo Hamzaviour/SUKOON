@@ -2,6 +2,9 @@ torch
 transformers
 pandas
 pyarrow
-scikit-learn
 openpyxl
+scikit-learn
+fastapi
+uvicorn
 pytest
+httpx
