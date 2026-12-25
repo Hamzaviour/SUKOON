@@ -28,9 +28,9 @@ def test_high_risk_gets_only_the_fixed_message(client):
     assert client.post("/api/checkins", json={"text": "I want to die"}).status_code == 422
 
 
-def test_neutral_text_gets_no_support_text(client):
+def test_neutral_text_gets_phone_numbers_but_no_support_text(client):
     r = client.post("/api/analyse", json={"text": "The library opens at nine"}).json()
-    assert r["frames"] == [] and r["message"] is None
+    assert r["frames"] == [] and r["message"] is None and r["helplines"]
 
 
 def test_checkins_store_no_text_and_small_groups_stay_hidden(client, tmp_path):

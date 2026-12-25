@@ -54,7 +54,7 @@ def api_analyse(post: Post):
     concern = any(f["concern"] for f in res["frames"])
     return {**res, "engine": _load().engine,
             "message": MESSAGE[res["lang"]] if res["high_risk"] else SUPPORT[res["lang"]] if concern else None,
-            "helplines": [{"name": n, "number": p, "hours": h} for n, p, h in HELPLINES] if res["high_risk"] or concern else []}
+            "helplines": [{"name": n, "number": p, "hours": h} for n, p, h in HELPLINES]}      # always: the filter misses messages
 
 
 @app.post("/api/checkins", status_code=201)

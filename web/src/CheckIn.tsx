@@ -38,6 +38,17 @@ function Fixed({ text, lang }: { text: string; lang: Lang }) {
   );
 }
 
+/** A recording of the fixed message. It never plays by itself: other people may be in the room. */
+function Listen({ name, lang }: { name: "message" | "support"; lang: Lang }) {
+  if (lang === "en") return null;
+  return (
+    <div className="listen">
+      <span id={`listen-${name}`}>Listen in Urdu</span>
+      <audio controls preload="none" src={`/${name}-ur.wav`} aria-labelledby={`listen-${name}`} />
+    </div>
+  );
+}
+
 function Reading({ frame, lang }: { frame: Frame; lang: Lang }) {
   const script = lang === "ur" ? "urdu" : undefined;
   const negated = frame.roles.some((r) => r.role === "NEG");
@@ -155,13 +166,17 @@ export default function CheckIn() {
             <div className="urgent">
               <h2>Please talk to someone now</h2>
               <Fixed text={r.message!} lang={r.lang} />
+              <Listen name="message" lang={r.lang} />
               <Phones lines={r.helplines} />
             </div>
           ) : r.frames.length === 0 ? (
-            <p>
-              No clear feeling was found in this text. SUKOON misses things, so if something is bothering you, talk to your
-              counsellor anyway.
-            </p>
+            <>
+              <p>
+                No clear feeling was found in this text. SUKOON misses things, so if something is bothering you, talk to your
+                counsellor or call one of these numbers.
+              </p>
+              <Phones lines={r.helplines} />
+            </>
           ) : (
             <>
               <Sentence text={done.text} frames={r.frames} lang={r.lang} />
@@ -170,10 +185,17 @@ export default function CheckIn() {
                   <Reading key={`${f.pred.start}-${f.pred.end}`} frame={f} lang={r.lang} />
                 ))}
               </ul>
+              {!r.message && (
+                <details open>
+                  <summary>Phone numbers for support</summary>
+                  <Phones lines={r.helplines} />
+                </details>
+              )}
               {r.message && (
                 <div className="support">
                   <Fixed text={r.message} lang={r.lang} />
-                  <details>
+                  <Listen name="support" lang={r.lang} />
+                  <details open>
                     <summary>Phone numbers for support</summary>
                     <Phones lines={r.helplines} />
                   </details>
