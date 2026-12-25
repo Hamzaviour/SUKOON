@@ -22,7 +22,12 @@ size. Without one it uses the rule baseline. The model needs about 2.5 GB of fre
 
 - **Check in**: labels the feelings, causes and people in a text. The text is not saved.
 - **High-risk text** gets only a fixed message and phone numbers, never an automatic analysis. This is a list of phrases
-  in `sukoon/safety.py`. It will miss some messages and is not a crisis detector.
+  in `sukoon/safety.py`. It misses many messages and is not a crisis detector, so every other result shows the phone
+  numbers too.
+- **Urdu speech**: the two fixed messages have an Urdu recording, offered with Roman Urdu and Urdu results. It never plays
+  by itself, and a student's own words are never spoken. The recordings come from
+  [MMS-TTS](https://huggingface.co/facebook/mms-tts-urd-script_arabic) (CC-BY-NC-4.0, not for commercial use) through
+  `tools/make_speech.py`. An Urdu speaker should listen to them before any real use.
 - **Counsellor dashboard**: shows what students chose to count. Only the week, language, feeling and kind of stress are
   kept. Groups under 10 posts are hidden and counts are rounded to the nearest 5. "Demo data" uses public dataset
   sentences, not students.
@@ -103,6 +108,7 @@ without changing the F1.
     python -m sukoon.build_dataset          # build data/processed and the annotation sheets
     python -m sukoon.import_gold            # check and import the gold labels
     python -m sukoon.build_train            # build the training files
+    python tools/make_speech.py             # record the fixed Urdu messages again after changing them
     python tools/make_notebook.py           # pack code and data into the Colab notebook
     python -m sukoon.experiments main       # two encoders, three seeds each (needs a GPU)
     python -m sukoon.experiments ablation   # the same recipe with one data source removed
@@ -123,5 +129,8 @@ run is chosen by its development score, never by its test score.
 - Urdu gold sentences are chosen with the emotion word list the rule baseline also uses, so that baseline's Urdu
   predicate score will be flattering. Only 15 of the 50 are about student life.
 - Sentences mentioning self-harm or assault are filtered out of the data, so the model is not a crisis detector.
+- The high-risk phrase list mostly catches wordings that are in it. In two rounds of new, mostly indirect wordings, written
+  before each round was added to the list, it caught 3 of 36 and 4 of 34. Clear statements such as "I want to die" are caught
+  in all three languages.
 - The language of short or mixed messages is sometimes misjudged: on public data 99.6% of 5,427 English comments and 74% of
   5,000 Roman Urdu comments were recognised. Many of the missed ones are English sentences inside the Roman Urdu corpus.
