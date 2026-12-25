@@ -25,3 +25,28 @@ def detect_lang(text):
     words = [w.lower() for w in tokenize(text) if w.isalpha()]
     hits = sum(w in ROMAN_HINTS for w in words)
     return "ru" if words and hits / len(words) >= 0.12 else "en"
+
+
+# Words used in both languages ("to", "is", "main") are in neither list.
+ROMAN_ONLY = (ROMAN_HINTS - {"to", "so"}) | set(
+    "mai mujhay mujy hum tum aap ap uska uski unka isliye liye lye hy h hen tha thay thi thin hoga hogi hota "
+    "hoti kuch kch koi sab bas zyada ziada boht bht buht lag lagta lagti laga raha rha rhi rhe karna krna karta karti karni krni "
+    "chahta chahti chahiye kyunke kyunki kyu kaise kese kahan kab apny humein hamein ghar wajah dil jaa jana jaunga jaungi "
+    "lunga lungi dunga dungi loon doon khud khudkushi zindagi marna mar jeena nahin bilkul wala wali walay dar darr".split())
+ENGLISH_ONLY = set(
+    "the a an i i'm i've my myself am are was were be been and but of for with about from this that it it's on at "
+    "don't does did not no can can't have has had will would want feel feeling because very really just you your he she "
+    "they we his her their what how when why if all any more".split())
+
+
+def message_lang(text):
+    """Language of a message typed into the app.
+
+    `detect_lang` chose the dataset sentences and stays as it was, so the labelled files can be rebuilt. It takes short
+    English messages with the word "to" for Roman Urdu, so the app also weighs English words against Roman Urdu ones.
+    """
+    if detect_lang(text) == "ur":
+        return "ur"
+    words = [w.lower().replace("\u2019", "'") for w in tokenize(text)]
+    roman, english = sum(w in ROMAN_ONLY for w in words), sum(w in ENGLISH_ONLY for w in words)
+    return "ru" if roman > english else "en" if english > roman else detect_lang(text)
