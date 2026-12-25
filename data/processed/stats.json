@@ -11,22 +11,23 @@
     69,
     70
   ],
-  "silver_en": {
-    "sentences": 5858,
-    "student": 58,
-    "with_cause": 804,
-    "gold_pool_student": 50
-  },
-  "silver_ru": {
-    "sentences": 1566,
-    "student": 77,
-    "with_cause": 264,
-    "gold_pool_student": 50
-  },
-  "silver_ur": {
-    "sentences": 5656,
-    "student": 0,
-    "with_cause": 1054,
-    "gold_pool_student": 15
+  "extra_train": [
+    192
+  ],
+  "extra_dev": [
+    63
+  ],
+  "train_groups": {
+    "dropped: corpus label disagrees": 1300,
+    "neutral-en": 450,
+    "neutral-en-ewt": 350,
+    "neutral-ru": 900,
+    "neutral-ur": 700,
+    "neutral-ur2ru": 300,
+    "phrase-ur": 200,
+    "silver-en": 1500,
+    "silver-ru": 997,
+    "silver-ur": 1500,
+    "silver-ur2ru": 1200
   }
 }
