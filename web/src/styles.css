@@ -73,12 +73,14 @@ button.link { border: 0; padding: 0.25rem 0.35rem; text-decoration: underline; t
 .readings dt { color: var(--soft); }
 .readings dd { overflow-wrap: break-word; min-width: 0; text-align: left; }
 .readings .urdu { font-family: var(--urdu); line-height: 2.1; }
-.support { margin-top: 2.25rem; padding: 1.25rem 1.4rem; background: var(--glaze); display: grid; gap: 1rem; }
+.support { margin-top: 2.25rem; padding: 1.25rem 1.4rem; background: var(--glaze); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .fixed { font-size: 1.3rem; line-height: 1.4; }
 .fixed[lang="ur"] { font-size: 1.2rem; line-height: 2.3; }
+.listen { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+.listen audio { width: 18rem; max-width: 100%; height: 2.5rem; }
 .result > .note { margin-top: 1.5rem; }
 summary { cursor: pointer; color: var(--cobalt); font-weight: 500; }
-.urgent { border-inline-start: 6px solid var(--danger); padding-inline-start: 1.5rem; display: grid; gap: 1.25rem; }
+.urgent { border-inline-start: 6px solid var(--danger); padding-inline-start: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .urgent h2 { font-size: 2rem; }
 .phones { list-style: none; }
 .phones li { display: grid; grid-template-columns: 9rem 1fr; gap: 0 1rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
