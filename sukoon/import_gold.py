@@ -1,7 +1,8 @@
 """Turn finished annotation sheets into gold JSONL and report agreement.
 
 Usage: python -m sukoon.import_gold
-Writes data/gold/gold_test.jsonl. On the shared sentences annotator A's version is used until a row is
+Writes data/gold/gold_test.jsonl. data/gold/labels.xlsx (same columns) holds a single labelling pass over the whole
+pool; rows from the annotator sheets replace it. Agreement is reported only when both annotator sheets are filled. On the shared sentences annotator A's version is used until a row is
 adjudicated in data/gold/adjudicated.xlsx (same columns), which then wins.
 """
 import json
@@ -27,7 +28,7 @@ def find(tokens, phrase, near, taken):
     return [i, i + len(want)]
 
 
-def parse(path, pool):
+def parse(path, pool, source="human"):
     """Return (records, errors). Two rows with the same id are two frames of one sentence."""
     df = pd.read_excel(path, dtype=str).fillna("")
     recs, errors = {}, []
@@ -36,12 +37,12 @@ def parse(path, pool):
         if not row["id"] or not row["sense"]:
             continue                                    # not annotated yet
         try:
-            rec = recs.setdefault(row["id"], {**pool[row["id"]], "frames": [], "label_source": "human"})
+            rec = recs.setdefault(row["id"], {**pool[row["id"]], "frames": [], "label_source": source})
             if row["sense"] == "NONE":
                 continue
             if row["sense"] not in SENSES:
                 raise ValueError(f"unknown sense {row['sense']}")
-            pred = find(rec["tokens"], row["predicate"], 0, set())
+            pred = find(rec["tokens"], row["predicate"], 0, {i for f in rec["frames"] for i in range(*f["pred"])})
             taken, args = set(range(*pred)), []
             for role in ROLES:
                 for phrase in filter(None, (p.strip() for p in row[role.lower()].split("|"))):
@@ -60,15 +61,16 @@ def main():
     a, ea = parse(GOLD / "annotator_A.xlsx", pool)
     b, eb = parse(GOLD / "annotator_B.xlsx", pool)
     adj, ej = parse(GOLD / "adjudicated.xlsx", pool) if (GOLD / "adjudicated.xlsx").exists() else ({}, [])
-    if ea + eb + ej:
-        sys.exit("Fix these rows, then run again:\n" + "\n".join(ea + eb + ej))
-    if not a and not b:
+    one, eo = parse(GOLD / "labels.xlsx", pool, "single_pass") if (GOLD / "labels.xlsx").exists() else ({}, [])
+    if ea + eb + ej + eo:
+        sys.exit("Fix these rows, then run again:\n" + "\n".join(ea + eb + ej + eo))
+    if not a and not b and not one:
         sys.exit("No annotated rows yet: fill the 'sense' column in data/gold/annotator_A.xlsx and annotator_B.xlsx")
     if a.keys() & b.keys():
         res = agreement(list(a.values()), list(b.values()))
         (GOLD / "agreement.json").write_text(json.dumps(res, indent=2))
         print("agreement", json.dumps(res, indent=1))
-    gold = {**b, **a, **adj}
+    gold = {**one, **b, **a, **adj}
     write_jsonl(GOLD / "gold_test.jsonl", gold.values())
     print(f"gold_test.jsonl: {len(gold)} of {len(pool)} sentences")
 

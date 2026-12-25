@@ -23,3 +23,12 @@ def test_find_picks_nearest():
     assert find("I hate it when I fail".split(), "I", 5, set()) == [4, 5]
     with pytest.raises(ValueError):
         find(["a"], "b", 0, set())
+
+
+def test_repeated_predicate_gets_next_occurrence(tmp_path):
+    pool = {"x": {"id": "x", "lang": "ru", "tokens": "darr lag raha hai darr ke gaya".split()}}
+    row = {"id": "x", "predicate": "darr", "sense": "FEAR", **{r.lower(): "" for r in ROLES}}
+    pd.DataFrame([row, row]).to_excel(tmp_path / "a.xlsx", index=False)
+    recs, err = parse(tmp_path / "a.xlsx", pool, "single_pass")
+    assert not err and [f["pred"] for f in recs["x"]["frames"]] == [[0, 1], [4, 5]]
+    assert recs["x"]["label_source"] == "single_pass"
