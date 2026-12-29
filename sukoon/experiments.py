@@ -1,6 +1,6 @@
 """Run the training experiments and summarise them as mean and standard deviation over seeds.
 
-python -m sukoon.experiments main        the full recipe with two encoders
+python -m sukoon.experiments main        the full recipe with two encoders, and without the rule-made labels
 python -m sukoon.experiments ablation    the full recipe with one data source removed at a time
 python -m sukoon.experiments summary     write models/runs/summary.md and copy the best run to models/best
 
@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 RUNS, SEEDS = Path("models/runs"), (0, 1, 2)
-MAIN = {"xlmr": ["--model", "xlm-roberta-base"], "xlmt": ["--model", "cardiffnlp/twitter-xlm-roberta-base"]}
-ABLATION = {"xlmr-no_extra": ["--no-extra"], "xlmr-no_neutral": ["--neutral", "0"], "xlmr-no_silver": ["--silver-epochs", "0"]}
+MAIN = {"xlmr": ["--model", "xlm-roberta-base"], "xlmt": ["--model", "cardiffnlp/twitter-xlm-roberta-base"],
+        "xlmr-no_silver": ["--silver-epochs", "0"]}
+ABLATION = {"xlmr-no_extra": ["--no-extra"], "xlmr-no_neutral": ["--neutral", "0"], "xlmr-no_mood": ["--no-mood"]}
 
 
 def run(configs, extra_args=()):

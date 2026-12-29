@@ -12,21 +12,26 @@
     70
   ],
   "extra_train": [
-    192
+    295
   ],
   "extra_dev": [
     63
+  ],
+  "extra_train_mood": [
+    103
   ],
   "train_groups": {
     "dropped: corpus label disagrees": 1300,
     "neutral-en": 450,
     "neutral-en-ewt": 350,
     "neutral-ru": 900,
+    "neutral-ru-mood": 300,
     "neutral-ur": 700,
     "neutral-ur2ru": 300,
     "phrase-ur": 200,
     "silver-en": 1500,
     "silver-ru": 997,
+    "silver-ru-mood": 57,
     "silver-ur": 1500,
     "silver-ur2ru": 1200
   }

@@ -78,6 +78,7 @@ def main():
     ap.add_argument("--silver-per-lang", type=int, default=1500, help="labelled silver sentences per language")
     ap.add_argument("--neutral", type=int, default=250, help="neutral sentences added to every fine-tuning epoch")
     ap.add_argument("--no-extra", action="store_true", help="leave out the extra Roman Urdu/Urdu training sentences")
+    ap.add_argument("--no-mood", action="store_true", help="leave out everything from the Roman Urdu emotion and mood corpus")
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--seed", type=int, default=0)
@@ -94,6 +95,8 @@ def main():
     dev += read_jsonl(OUT / "extra_dev.jsonl")
     extra = [] if a.no_extra else read_jsonl(OUT / "extra_train.jsonl")
     rows = read_jsonl(OUT / "silver_train.jsonl")
+    if a.no_mood:
+        extra, rows = ([r for r in x if r["source"] != "RomanUrduMood"] for x in (extra, rows))
     neutral = [r for r in rows if not r["frames"]]
     silver = [r for l in ("en", "ru", "ur") for r in [s for s in rows if s["frames"] and s["lang"] == l][:a.silver_per_lang]]
     if a.neutral:

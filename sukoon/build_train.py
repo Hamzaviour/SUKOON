@@ -4,7 +4,7 @@ python -m sukoon.build_train        (after sukoon.build_dataset; needs data/raw)
 
 Outputs (data/processed)
   silver_train.jsonl  rule-made labels in three languages, plus neutral sentences with no frame
-  extra_train.jsonl   Roman Urdu and Urdu sentences from data/processed/extra_labels.xlsx (single labelling pass)
+  extra_train.jsonl   Roman Urdu and Urdu sentences from extra_labels.xlsx and mood_labels.xlsx (single labelling pass)
   demo_records.jsonl  language and stressor/emotion pairs of the same sentences, for the dashboard demo (no text)
   extra_dev.jsonl     the same source, held out to choose the best epoch
 Silver rows are dropped when the corpus' own emotion label disagrees with the rules. Urdu silver labels are carried over
@@ -24,7 +24,7 @@ from .import_gold import parse
 from .pipeline import stressor_pairs
 from .rules import LEX, label
 from .schema import validate
-from .text import detect_lang, tokenize
+from .text import detect_lang, message_lang, tokenize
 
 # Which rule senses fit a corpus emotion label.
 RU_FIT = {"sad": {"SADNESS", "STRESS"}, "fear": {"FEAR", "STRESS"}, "anger": {"ANGER", "DISGUST"},
@@ -39,6 +39,28 @@ VARIANTS = [v.split() for v in (
     "udaas udas", "naraz naraaz", "gham ghum gam", "khushi khusi khushee", "hairan heran hairaan", "fikar fikr fiker",
     "khauf khof", "nafrat nafrt", "afsos afsoos", "aap ap", "hum ham", "to toh tou tw", "bhi b bi", "kuch kch kuchh")]
 VARIANTS = {w: v for v in VARIANTS for w in v}
+
+
+MOOD = "RomanUrduMood"
+# The corpus calls some comments neutral although they praise, love or complain. These words keep such rows out.
+FEELING = re.compile(r"(?<!\w)(?:l[ou]v\w*|like|miss\w*|sad|happy|hate|angry|shock\w*|worried|bor(?:e|ing)|wow|best|nice|great|gr8|awe?some|amazing|"
+                     r"super\w*|lovely|ac+h?h?[aei]\w*|bh?ut acha|zabardast|kama+l|ma+z+a+|khu?sh\w*|gh?us+[ae]h?|da+r+|darr?\w*|dr|ro|ron[aei]\w*|roy\w*|"
+                     r"dard|du?k+h\w*|gh?a?m|afso+s|nafr\w*|pya+r|p[ae]?r[ae]?sh?[aei]+n\w*|tension|fik[ae]?r|sharm\w*|pasand|mubarak\w*|salute|"
+                     r"thanks?|please|plz+|ghati?ya|bak?was\w*|chu\w*|kut+\w*|haram\w*|sala+|bc|mc)(?!\w)", re.I)
+MOOD_FIT = {"Sadness": {"SADNESS", "STRESS"}, "Fear": {"FEAR", "STRESS"}, "Anger": {"ANGER", "DISGUST"},
+            "Disgust": {"ANGER", "DISGUST"}, "Joy": {"JOY"}, "Surprise": {"SURPRISE"}}
+
+
+def mood_rows():
+    """Roman Urdu sentences of the emotion and mood corpus with their emotion label. Many labels follow a single word."""
+    seen = set()
+    for f in ("Annotated texts.csv", "mylexi6Men.csv"):
+        d = pd.read_csv(RAW / "ru_emotion_mood" / f)[["Text", "Emotion"]].dropna()
+        for text, emotion in zip(d.Text, d.Emotion):
+            text = clean(str(text))
+            if text not in seen and message_lang(text) == detect_lang(text) == "ru" and not CRISIS.search(text):
+                seen.add(text)
+                yield text, emotion.strip().title()
 
 
 def respell(tokens, rng, p=0.35):
@@ -71,8 +93,13 @@ def main():
     ids = {r["id"] for r in dev}
     for r in dev:
         blocked.add(r)
+    mood, errors = parse(OUT / "mood_labels.xlsx", {r["id"]: r for r in read_jsonl(OUT / "mood_pool.jsonl")}, "single_pass")
+    assert not errors, errors
+    leaked = [r["id"] for r in mood.values() if r in blocked]
+    assert not leaked, leaked
     write_jsonl(OUT / "extra_dev.jsonl", dev)
-    write_jsonl(OUT / "extra_train.jsonl", [r for r in extra if r["id"] not in ids])
+    train = [r for r in extra if r["id"] not in ids] + list(mood.values())
+    write_jsonl(OUT / "extra_train.jsonl", train)
 
     lines = [json.loads(x) for x in (RAW / "roman_urdu_parl/clean_first40MB.jsonl").read_bytes().split(b"\n")[:-1]]
     roman = {clean(x["ur"]): clean(x["roman"]) for x in lines}
@@ -136,10 +163,28 @@ def main():
             t = respell(tokenize(clean(x["roman"])), rng)
             negative("ru", "Roman-Urdu-Parl", " ".join(t), "neutral-ur2ru", 300)
     rng.shuffle(out)
+
+    # Emotion and mood corpus: a rule label is kept only if the corpus names a fitting emotion for the sentence. It comes
+    # last and has its own random numbers, so leaving it out (train.py --no-mood) changes nothing else in the file.
+    mix, moods, n = random.Random(7), list(mood_rows()), len(out)
+    mix.shuffle(moods)
+    by_hand = NearDuplicates(mood.values())
+    for text, emotion in moods:
+        rec = label({"id": "", "lang": "ru", "source": MOOD, "text": text, "tokens": tokenize(text), "frames": []})
+        if rec in by_hand:
+            continue
+        if rec["frames"] and all(f["sense"] in MOOD_FIT.get(emotion, ()) for f in rec["frames"]):
+            keep(rec, "silver-ru-mood", 500)
+        elif emotion == "Neutral" and not FEELING.search(text):
+            negative("ru", MOOD, text, "neutral-ru-mood", 300)
+    added = out[n:]
+    del out[n:]
+    for r in added:
+        out.insert(mix.randrange(len(out) + 1), r)
     write_jsonl(OUT / "silver_train.jsonl", out)
     stats = json.loads((OUT / "stats.json").read_text())
     stats = {k: v for k, v in stats.items() if not k.startswith(("silver", "extra", "train_groups"))}
-    stats["extra_train"], stats["extra_dev"] = [len(extra) - len(dev)], [len(dev)]
+    stats["extra_train"], stats["extra_dev"], stats["extra_train_mood"] = [len(train)], [len(dev)], [len(mood)]
     stats["train_groups"] = dict(sorted(count.items()))
     (OUT / "stats.json").write_text(json.dumps(stats, indent=2))
     print(json.dumps(stats, indent=1))

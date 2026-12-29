@@ -48,7 +48,7 @@ them for this project. Check them again before any real use.
 | 4 | Dreaddit | English | SRL sentences (stress posts) | downloaded |
 | 5 | Universal PropBank (EWT) | English | human SRL labels: train and test | downloaded, CDLA-Sharing-1.0; replaces RUDA-2025 |
 | 6 | Urdu NER (mirfan899) | Urdu | SRL sentences | downloaded, licence not stated; replaces EDU-NER-2025 |
-| 7 | Roman Urdu emotion/mood corpus | Roman Urdu | not used yet | download by hand: https://data.mendeley.com/datasets/d5j9fgbdcn/2 into `data/raw/ru_emotion_mood/` |
+| 7 | Roman Urdu emotion/mood corpus | Roman Urdu | SRL sentences (from the next training run on) | downloaded by hand from https://data.mendeley.com/datasets/d5j9fgbdcn/2 into `data/raw/ru_emotion_mood/`, CC-BY-4.0 |
 
 RUDA-2025 is available only on request from its first author. No download for EDU-NER-2025 was found.
 
@@ -58,9 +58,14 @@ RUDA-2025 is available only on request from its first author. No download for ED
 - `silver_train`: three languages, labelled by the rules in `sukoon/rules.py`, plus sentences without an emotion. Where the
   corpus has its own emotion label and it disagrees with the rules, the sentence is dropped. Part of the Roman Urdu comes
   from Urdu labels carried over to the parallel Roman Urdu sentence. Noisy; training only.
-- `extra_train` (192) and `extra_dev` (63): Roman Urdu and Urdu sentences labelled one by one (`data/processed/extra_labels.xlsx`).
+- `extra_train` (295) and `extra_dev` (63): Roman Urdu and Urdu sentences labelled one by one (`extra_labels.xlsx` and, for
+  103 sentences of the emotion/mood corpus, `mood_labels.xlsx`, both in `data/processed`).
 - `gold_test`: 150 sentences from a single labelling pass (`data/gold/labels.xlsx`), so there is no
   inter-annotator agreement score yet. Filled annotator sheets replace these labels. See `docs/annotation_guidelines.md`.
+
+The emotion/mood corpus holds 19,954 rows, mostly YouTube and Twitter comments. Many are English or repeated, and many of its
+labels follow a single word ("Schools reopen on Monday" is marked Trust). So its labels are never used directly: they only
+confirm a rule label (57 sentences) or a sentence without an emotion word (300).
 
 Training sentences that nearly repeat a test or development sentence are removed (`sukoon/dedup.py`).
 
@@ -77,7 +82,7 @@ False alarms are the share of sentences without an emotion in which a system sti
 ## Results
 
 Strict F1, trained on Google Colab (T4 GPU) on 25 December 2026. Rows with ± are the mean and standard deviation of three
-seeds.
+seeds. These runs, and the model in the app, are from before the Roman Urdu emotion/mood corpus was added to the training data.
 
 | System | PropBank test (69, English) | Gold, all (150) | English | Roman Urdu | Urdu | False alarms (of 76) |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 import pytest
 
-from sukoon.build_dataset import OUT
+from sukoon.build_dataset import CRISIS, OUT
 from sukoon.dedup import NearDuplicates
 from sukoon.evaluate import read_jsonl
 from sukoon.rules import predict_text
@@ -43,3 +43,13 @@ def test_dev_score_and_false_alarms():
     assert dev_score(gold, gold) == 1.0
     noisy = [{**g, "frames": [frame]} for g in gold]
     assert false_alarms(gold, noisy)["ur"] == {"sentences": 1, "false_alarms": 1, "rate": 1.0}
+
+
+def test_mood_corpus_is_used_with_checked_labels():
+    rows = [r for n in ("silver_train", "extra_train") for r in read_jsonl(OUT / f"{n}.jsonl") if r["source"] == "RomanUrduMood"]
+    assert len(rows) > 400 and {r["lang"] for r in rows} == {"ru"}
+    assert not [r["id"] for r in rows if CRISIS.search(r["text"])]
+    by_hand = NearDuplicates([r for r in rows if r["id"].startswith("m-ru-")])
+    assert not [r["id"] for r in rows if not r["id"].startswith("m-ru-") and r in by_hand]
+    ids = [r["id"] for n in ("silver_train", "extra_train", "extra_dev") for r in read_jsonl(OUT / f"{n}.jsonl")]
+    assert len(ids) == len(set(ids))

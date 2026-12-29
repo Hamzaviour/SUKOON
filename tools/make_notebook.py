@@ -41,12 +41,12 @@ cells = [
          'open("sukoon_colab.zip", "wb").write(raw)\n'
          "print(torch.cuda.get_device_name(0))\n"
          "!unzip -oq sukoon_colab.zip && ls sukoon data/processed data/gold"),
-    md("## Main runs\nThe full recipe with two encoders and three seeds each."),
+    md("## Main runs\nThe full recipe with two encoders, and without the rule-made labels, three seeds each."),
     code("!python -m sukoon.experiments main\n!python -m sukoon.experiments summary"),
     code("from google.colab import files\n"
          "!rm -f sukoon_best.zip && zip -qr sukoon_best.zip models/best models/runs -x 'models/runs/*/model.pt' 'models/runs/*/tokenizer.json'\n"
          'files.download("sukoon_best.zip")'),
-    md("## What does each data source add?\nThe same recipe with one part removed: extra sentences, neutral sentences or silver data."),
+    md("## What does each data source add?\nThe same recipe with one part removed: extra sentences, neutral sentences or the Roman Urdu emotion and mood corpus."),
     code("!python -m sukoon.experiments ablation\n!python -m sukoon.experiments summary"),
     code("!rm -f sukoon_scores.zip && zip -qr sukoon_scores.zip models/runs -x '*/model.pt' '*/tokenizer.json'\n"
          'files.download("sukoon_scores.zip")'),
